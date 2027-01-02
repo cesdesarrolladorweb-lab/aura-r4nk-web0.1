@@ -20,4 +20,18 @@ YouTube:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 
 return '<a class="social-link" href="'+esc(x[1])+'" target="_blank" rel="noopener noreferrer">'+icons[x[0]]+'<span>'+x[0]+'</span></a>';
 }).join("");}
 loadSocialLinks();
+
+// Noticias y redes: actualizar automáticamente cuando el staff publica o edita.
+let newsRefreshTimer=null;
+function refreshNewsSoon(){
+ clearTimeout(newsRefreshTimer);
+ newsRefreshTimer=setTimeout(()=>{if(document.visibilityState==="visible"){load();loadSocialLinks();}},300);
+}
+db.channel("aura-news-live")
+ .on("postgres_changes",{event:"*",schema:"public",table:"aura_news_posts"},refreshNewsSoon)
+ .on("postgres_changes",{event:"*",schema:"public",table:"aura_news_social_links"},refreshNewsSoon)
+ .subscribe();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshNewsSoon();});
+window.addEventListener("focus",refreshNewsSoon);
+setInterval(refreshNewsSoon,60000);
 </script></body></html>
