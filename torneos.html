@@ -379,6 +379,26 @@ if(tournamentId){
 }else{
   loadPublicTournaments();
 }
+
+// Mantener listados, fichas y resultados sincronizados con los cambios del panel.
+let tournamentRefreshTimer=null;
+function refreshTournamentSoon(){
+  clearTimeout(tournamentRefreshTimer);
+  tournamentRefreshTimer=setTimeout(()=>{
+    if(document.visibilityState!=="visible")return;
+    if(tournamentId)loadTournamentDetail(tournamentId);
+    else loadPublicTournaments();
+  },300);
+}
+db.channel("aura-tournaments-live")
+  .on("postgres_changes",{event:"*",schema:"public",table:"tournaments"},refreshTournamentSoon)
+  .on("postgres_changes",{event:"*",schema:"public",table:"tournament_teams"},refreshTournamentSoon)
+  .on("postgres_changes",{event:"*",schema:"public",table:"tournament_matches"},refreshTournamentSoon)
+  .on("postgres_changes",{event:"*",schema:"public",table:"tournament_match_results"},refreshTournamentSoon)
+  .subscribe();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshTournamentSoon();});
+window.addEventListener("focus",refreshTournamentSoon);
+setInterval(refreshTournamentSoon,60000);
 </script>
 </body>
 </html>
