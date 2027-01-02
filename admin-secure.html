@@ -82,8 +82,12 @@ td,th{text-align:left;padding:11px;border-bottom:1px solid #ffffff18;font-size:1
 <label class="field">Correo<input id="email" type="email" required></label>
 <label class="field">Contraseña<input id="pass" type="password" required></label>
 <button>Iniciar sesión</button>
+<button type="button" id="showRecovery" class="secondary">¿Olvidaste tu contraseña?</button>
 <p id="loginmsg" class="muted"></p>
+<div id="recoveryRequest" class="hidden"><p class="muted">Ingresá tu correo y te enviaremos un enlace para crear una contraseña nueva.</p><button type="button" id="sendRecovery">Enviar enlace de recuperación</button><p id="recoveryRequestMsg" class="muted"></p></div>
 </form>
+<section id="recoveryForm" class="card login hidden"><h2>Restablecer contraseña</h2><p class="muted">Creá una contraseña nueva para tu cuenta de AURA R4NK.</p><form id="newPasswordForm"><label class="field">Nueva contraseña<input id="newPassword" type="password" minlength="8" autocomplete="new-password" required></label><label class="field">Repetir contraseña<input id="confirmNewPassword" type="password" minlength="8" autocomplete="new-password" required></label><button type="submit" id="saveNewPassword">Guardar nueva contraseña</button><p id="recoveryFormMsg" class="muted"></p></form></section>
+
 </section>
 
 <section id="panel" class="hidden">
@@ -763,8 +767,9 @@ $("loginmsg").textContent="Configurá config.js antes de iniciar.";
 return;
 }
 db=window.supabase.createClient(AURA_SUPABASE_URL,AURA_SUPABASE_ANON_KEY);
+db.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){ $("login").classList.add("hidden"); $("panel").classList.add("hidden"); $("recoveryForm").classList.remove("hidden"); $("recoveryFormMsg").textContent="Enlace válido. Ahora elegí tu nueva contraseña."; }});
 const {data:{session}}=await db.auth.getSession();
-if(session)await enter(session.user);
+if(session && new URLSearchParams(location.hash.slice(1)).get("type")!=="recovery")await enter(session.user);
 }
 async function enter(user){
 $("loginmsg").textContent="Verificando permisos...";
@@ -1031,6 +1036,10 @@ async function setRecruitmentStatus(isOpen){
 
 $("openRecruitment").onclick=()=>setRecruitmentStatus(true);
 $("closeRecruitment").onclick=()=>setRecruitmentStatus(false);
+
+$("showRecovery").onclick=()=>{$("recoveryRequest").classList.toggle("hidden");$("recoveryRequestMsg").textContent="";};
+$("sendRecovery").onclick=async()=>{const email=$("email").value.trim();const msg=$("recoveryRequestMsg");if(!email){msg.textContent="Primero escribí tu correo en el campo Correo.";return;}$("sendRecovery").disabled=true;msg.textContent="Enviando enlace...";try{const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;msg.textContent="Si el correo pertenece a una cuenta, recibirás un enlace para restablecer la contraseña. Revisá también Spam.";}catch(err){msg.textContent="No se pudo enviar el enlace: "+err.message;}finally{$("sendRecovery").disabled=false;}};
+$("newPasswordForm").onsubmit=async e=>{e.preventDefault();const password=$("newPassword").value;if(password!==$("confirmNewPassword").value){$("recoveryFormMsg").textContent="Las contraseñas no coinciden.";return;}if(password.length<8){$("recoveryFormMsg").textContent="Usá al menos 8 caracteres.";return;}$("saveNewPassword").disabled=true;$("recoveryFormMsg").textContent="Guardando contraseña...";try{const {error}=await db.auth.updateUser({password});if(error)throw error;$("recoveryFormMsg").textContent="Contraseña actualizada. Iniciando sesión...";const {data:{user}}=await db.auth.getUser();history.replaceState(null,"",location.pathname);await enter(user);}catch(err){$("recoveryFormMsg").textContent="No se pudo actualizar: "+err.message;}finally{$("saveNewPassword").disabled=false;}};
 
 $("lf").onsubmit=async e=>{
   e.preventDefault();
