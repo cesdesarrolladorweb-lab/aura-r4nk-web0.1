@@ -140,15 +140,25 @@ async function loadTournamentDetail(id){
     });
 
     let matchesHtml="";
+    const matchIds=(matches||[]).map(match=>match.id);
+    let allResults=[];
+    if(matchIds.length){
+      const {data,error:resultError}=await db
+        .from("tournament_match_results")
+        .select("match_id,team_id,placement,kills,points,score,is_winner,tournament_teams!tournament_match_results_team_id_fkey(team_name)")
+        .in("match_id",matchIds)
+        .order("placement");
+      if(resultError)throw resultError;
+      allResults=data||[];
+    }
+    const resultsByMatch=new Map();
+    allResults.forEach(result=>{
+      if(!resultsByMatch.has(result.match_id))resultsByMatch.set(result.match_id,[]);
+      resultsByMatch.get(result.match_id).push(result);
+    });
 
     for(const match of (matches||[])){
-      const {data:results,error:resultError}=await db
-        .from("tournament_match_results")
-        .select("team_id,placement,kills,points,score,is_winner,tournament_teams!tournament_match_results_team_id_fkey(team_name)")
-        .eq("match_id",match.id)
-        .order("placement");
-
-      if(resultError)throw resultError;
+      const results=resultsByMatch.get(match.id)||[];
 
       matchesHtml+=`
         <div class="match">
