@@ -1060,6 +1060,27 @@ async function loadHomeNews(){
 loadHomeNews();
 
 checkRecruitmentStatus();
+
+// Actualización rápida de contenido público: Realtime + recuperación al volver a la pestaña.
+const auraLiveDb=window.supabase.createClient(window.AURA_SUPABASE_URL,window.AURA_SUPABASE_ANON_KEY);
+let auraRefreshTimer=null;
+function scheduleAuraPublicRefresh(){
+  clearTimeout(auraRefreshTimer);
+  auraRefreshTimer=setTimeout(()=>{
+    if(document.visibilityState!=="visible")return;
+    Promise.allSettled([loadPublicTournaments(),loadHomeNews(),checkRecruitmentStatus()]);
+  },350);
+}
+auraLiveDb.channel("aura-public-live")
+  .on("postgres_changes",{event:"*",schema:"public",table:"tournaments"},scheduleAuraPublicRefresh)
+  .on("postgres_changes",{event:"*",schema:"public",table:"tournament_matches"},scheduleAuraPublicRefresh)
+  .on("postgres_changes",{event:"*",schema:"public",table:"tournament_match_results"},scheduleAuraPublicRefresh)
+  .on("postgres_changes",{event:"*",schema:"public",table:"aura_news_posts"},scheduleAuraPublicRefresh)
+  .subscribe();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")scheduleAuraPublicRefresh();});
+window.addEventListener("focus",scheduleAuraPublicRefresh);
+setInterval(scheduleAuraPublicRefresh,60000);
+
 function closeMenu(){drawer.classList.remove('open');btn.setAttribute('aria-expanded','false');btn.textContent='☰'}
 btn.addEventListener('click',()=>{const open=!drawer.classList.contains('open');drawer.classList.toggle('open',open);btn.setAttribute('aria-expanded',String(open));btn.textContent=open?'×':'☰'});
 drawer.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{closeMenu();drawer.querySelectorAll('a').forEach(x=>x.classList.remove('active'));a.classList.add('active')}));
